@@ -1,17 +1,27 @@
 """Answer questions about the poem. This is the only module the Streamlit page talks to.
 
-This version answers one question at a time (no conversation memory): search the
-5 most relevant stanzas, then ask the model to answer using only those stanzas.
+A conversation with memory: a follow-up question ("e depois?") is first rewritten
+by the model, using the conversation so far, into a question that stands on its
+own; that question is used to search the stanzas, and the model answers with the
+stanzas and the conversation (LlamaIndex's condense-plus-context chat engine).
+
+The conversation is kept by the caller (the page keeps it in the browser session)
+and passed in with each question; nothing is saved to disk.
+
 The answer is written by Claude (Anthropic API) or by the local model (Ollama),
 chosen per question; the default comes from the configuration.
 """
 
-from dataclasses import dataclass
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Protocol
 
+from llama_index.core.chat_engine import CondensePlusContextChatEngine
 from llama_index.core.llms import LLM, ChatMessage, MessageRole
-from llama_index.core.schema import MetadataMode
+from llama_index.core.memory import ChatMemoryBuffer
+from llama_index.core.retrievers import BaseRetriever
+from llama_index.core.schema import NodeWithScore, QueryBundle
 from llama_index.llms.anthropic import Anthropic
 from llama_index.llms.ollama import Ollama
 
@@ -33,6 +43,22 @@ Regras:
 5. Se as estâncias não contiverem a resposta, responde apenas: "{NOT_FOUND_ANSWER}" Não inventes.
 """
 
+# All rules go in the context prompt: the engine puts it first in the system message.
+CONTEXT_PROMPT = RULES + "\nEstâncias:\n\n{context_str}\n"
+
+CONDENSE_PROMPT = """Abaixo está uma conversa sobre Os Lusíadas e uma pergunta de seguimento.
+Reescreve a pergunta de seguimento como uma pergunta independente, em português de Portugal,
+que se perceba sem ler a conversa (por exemplo, substitui "ele" ou "a seguir" pelo nome da
+personagem ou do episódio). Responde apenas com a pergunta reescrita.
+
+Conversa:
+{chat_history}
+
+Pergunta de seguimento: {question}
+Pergunta independente:"""
+
+MEMORY_TOKEN_LIMIT = 3000
+
 
 class Retriever(Protocol):
     def retrieve(self, question: str) -> list[Stanza]: ...
@@ -49,32 +75,63 @@ class Answer:
     """Message for the reader (in Portuguese) when the answer could not be produced."""
 
 
-def build_messages(question: str, stanzas: list[Stanza]) -> list[ChatMessage]:
-    context = "\n\n".join(
-        stanza_to_node(s).get_content(metadata_mode=MetadataMode.LLM) for s in stanzas
-    )
-    system = f"{RULES}\nEstâncias:\n\n{context}\n"
-    return [
-        ChatMessage(role=MessageRole.SYSTEM, content=system),
-        ChatMessage(role=MessageRole.USER, content=question),
-    ]
+@dataclass(frozen=True)
+class Turn:
+    """One question of the conversation and the answer it got."""
+
+    question: str
+    answer: Answer
+
+
+def history_messages(history: Sequence[Turn]) -> list[ChatMessage]:
+    """The conversation as chat messages. Failed answers are left out."""
+    messages = []
+    for turn in history:
+        if turn.answer.error:
+            continue
+        messages.append(ChatMessage(role=MessageRole.USER, content=turn.question))
+        messages.append(ChatMessage(role=MessageRole.ASSISTANT, content=turn.answer.text))
+    return messages
+
+
+class _NodeRetriever(BaseRetriever):
+    """Adapts our stanza retriever to LlamaIndex and remembers the stanzas it found."""
+
+    def __init__(self, retriever: Retriever):
+        super().__init__()
+        self._retriever = retriever
+        self.stanzas: list[Stanza] = []
+
+    def _retrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
+        self.stanzas = self._retriever.retrieve(query_bundle.query_str)
+        return [NodeWithScore(node=stanza_to_node(s), score=1.0) for s in self.stanzas]
 
 
 class Conversation:
+    """Answers questions with a given retriever and model. Holds no conversation state."""
+
     def __init__(self, retriever: Retriever, llm: LLM, model_name: str, config: Config):
         self._retriever = retriever
         self._llm = llm
         self._model_name = model_name
         self._config = config
 
-    def ask(self, question: str) -> Answer:
-        stanzas: list[Stanza] = []
+    def ask(self, question: str, history: Sequence[Turn] = ()) -> Answer:
+        retriever = _NodeRetriever(self._retriever)
+        engine = CondensePlusContextChatEngine.from_defaults(
+            retriever=retriever,
+            llm=self._llm,
+            memory=ChatMemoryBuffer.from_defaults(token_limit=MEMORY_TOKEN_LIMIT),
+            context_prompt=CONTEXT_PROMPT,
+            condense_prompt=CONDENSE_PROMPT,
+        )
         try:
-            stanzas = self._retriever.retrieve(question)
-            response = self._llm.chat(build_messages(question, stanzas))
+            response = engine.chat(question, chat_history=history_messages(history))
         except Exception as error:
-            return Answer("", tuple(stanzas), self._model_name, user_message(error, self._config))
-        return Answer((response.message.content or "").strip(), tuple(stanzas), self._model_name)
+            return Answer(
+                "", tuple(retriever.stanzas), self._model_name, user_message(error, self._config)
+            )
+        return Answer((response.response or "").strip(), tuple(retriever.stanzas), self._model_name)
 
 
 def ollama_llm(config: Config) -> Ollama:
@@ -148,8 +205,15 @@ def _retriever(config: Config) -> Retriever:
     return open_retriever(read_poem(), ollama_embedding(config), config.chroma_dir)
 
 
-def answer(question: str, config: Config | None = None, provider: str | None = None) -> Answer:
-    """Answer one question with "claude" or "ollama" (default: config.llm_provider).
+def answer(
+    question: str,
+    history: Sequence[Turn] = (),
+    config: Config | None = None,
+    provider: str | None = None,
+) -> Answer:
+    """Answer a question, understanding it in the light of the conversation so far.
+
+    The answer is written by provider "claude" or "ollama" (default: config.llm_provider).
 
     Never raises: failures come back in Answer.error.
     """
@@ -163,4 +227,22 @@ def answer(question: str, config: Config | None = None, provider: str | None = N
         conversation = Conversation(_retriever(config), llm, name, config)
     except Exception as error:
         return Answer("", (), name, user_message(error, config))
-    return conversation.ask(question)
+    return conversation.ask(question, history)
+
+
+@dataclass
+class ChatSession:
+    """The conversation of one reader. Lives in memory only (the page keeps it in the
+    browser session); "Nova conversa" calls reset()."""
+
+    turns: list[Turn] = field(default_factory=list)
+    answer_fn: Callable[..., Answer] = answer
+    """Called as answer_fn(question, history, **options); replaceable in tests."""
+
+    def ask(self, question: str, **options) -> Answer:
+        result = self.answer_fn(question, tuple(self.turns), **options)
+        self.turns.append(Turn(question, result))
+        return result
+
+    def reset(self) -> None:
+        self.turns.clear()
