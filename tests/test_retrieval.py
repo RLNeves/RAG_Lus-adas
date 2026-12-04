@@ -1,4 +1,4 @@
-"""Retrieval over a real (temporary) Chroma index, with a deterministic fake embedding."""
+"""Hybrid retrieval over a real (temporary) Chroma index, with a deterministic fake embedding."""
 
 import os
 import subprocess
@@ -55,7 +55,7 @@ def index_dir(tmp_path):
 
 
 def test_finds_the_stanza_that_matches_the_question(index_dir):
-    retriever = open_retriever(STANZAS, KeywordEmbedding(), index_dir)
+    retriever = open_retriever(STANZAS, KeywordEmbedding(), index_dir, neighbours=False)
 
     found = retriever.retrieve("Quem é o gigante?")
 
@@ -63,7 +63,7 @@ def test_finds_the_stanza_that_matches_the_question(index_dir):
 
 
 def test_returns_top_five_full_stanzas_with_metadata(index_dir):
-    retriever = open_retriever(STANZAS, KeywordEmbedding(), index_dir)
+    retriever = open_retriever(STANZAS, KeywordEmbedding(), index_dir, neighbours=False)
 
     found = retriever.retrieve("o mar")
 
@@ -73,7 +73,7 @@ def test_returns_top_five_full_stanzas_with_metadata(index_dir):
 
 
 def test_editor_title_helps_find_the_stanza(index_dir):
-    retriever = open_retriever(STANZAS, KeywordEmbedding(), index_dir)
+    retriever = open_retriever(STANZAS, KeywordEmbedding(), index_dir, neighbours=False)
 
     found = retriever.retrieve("Inês")
 
@@ -133,7 +133,24 @@ def test_large_index_in_a_folder_with_accents_can_be_reopened(tmp_path):
 
 
 def test_retriever_accepts_explicit_top_k(index_dir):
-    retriever = open_retriever(STANZAS, KeywordEmbedding(), index_dir, top_k=2)
+    retriever = open_retriever(STANZAS, KeywordEmbedding(), index_dir, top_k=2, neighbours=False)
 
     assert isinstance(retriever, StanzaRetriever)
     assert len(retriever.retrieve("mar")) == 2
+
+
+def test_same_stanza_found_by_vectors_and_bm25_is_not_repeated(index_dir):
+    retriever = open_retriever(STANZAS, KeywordEmbedding(), index_dir, neighbours=False)
+
+    found = [s.id for s in retriever.retrieve("o mar e o vento")]
+
+    assert len(found) == 5
+    assert len(set(found)) == 5
+
+
+def test_by_default_hits_come_with_their_neighbours_in_poem_order(index_dir):
+    retriever = open_retriever(STANZAS, KeywordEmbedding(), index_dir, top_k=1)
+
+    marked = [(s.id, is_hit) for s, is_hit in retriever.retrieve_marked("o gigante")]
+
+    assert marked == [("5-39", True), ("5-40", False)]
