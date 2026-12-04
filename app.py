@@ -14,6 +14,15 @@ st.caption(
     "As respostas usam apenas o texto do poema e indicam o canto e a estância de onde vêm."
 )
 
+# The API key is only read from the environment (.env); the page never asks for it.
+providers = list(chat.PROVIDER_LABELS)
+provider = st.sidebar.radio(
+    "Quem escreve as respostas",
+    providers,
+    index=providers.index(chat.default_provider()),
+    format_func=chat.PROVIDER_LABELS.get,
+)
+
 
 def show_answer(result: chat.Answer) -> None:
     if result.error:
@@ -35,5 +44,5 @@ if question := st.chat_input("Escreva a sua pergunta sobre o poema"):
         st.markdown(question)
     with st.chat_message("assistant"):
         with st.spinner("A procurar no poema e a escrever a resposta…"):
-            result = chat.answer(question)
+            result = chat.answer(question, provider=provider)
         show_answer(result)

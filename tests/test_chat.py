@@ -1,6 +1,9 @@
 """Conversation module: prompt rules, answer shape and error handling (no real model)."""
 
+from types import SimpleNamespace
 from typing import Any
+
+from anthropic.types import Message, TextBlock, Usage
 
 from llama_index.core.llms import (
     CompletionResponse,
@@ -9,7 +12,7 @@ from llama_index.core.llms import (
     MessageRole,
 )
 
-from lusiadas.chat import NOT_FOUND_ANSWER, Conversation, answer, build_messages
+from lusiadas.chat import NOT_FOUND_ANSWER, Conversation, answer, build_messages, claude_llm
 from lusiadas.config import Config
 from lusiadas.corpus import Stanza
 
@@ -112,7 +115,106 @@ def test_search_failure_becomes_a_message():
 
 
 def test_poem_not_indexed_becomes_a_message_with_the_command(tmp_path):
-    result = answer("Quem é o Adamastor?", Config(chroma_dir=tmp_path))
+    result = answer("Quem é o Adamastor?", Config(chroma_dir=tmp_path), provider="ollama")
 
     assert "uv run python -m lusiadas.index" in result.error
     assert result.stanzas == ()
+
+
+# --- Claude (Anthropic API, mocked client: no network, no key needed) ---
+
+CLAUDE_CONFIG = Config(anthropic_api_key="sk-ant-test-not-real")
+
+
+class FakeMessages:
+    def __init__(self, reply: str, stop_reason: str):
+        self.reply, self.stop_reason = reply, stop_reason
+        self.requests: list[dict] = []
+
+    def create(self, **request):
+        self.requests.append(request)
+        content = [TextBlock(type="text", text=self.reply)] if self.reply else []
+        return Message(
+            id="msg_test",
+            type="message",
+            role="assistant",
+            model=request["model"],
+            content=content,
+            stop_reason=self.stop_reason,
+            stop_sequence=None,
+            usage=Usage(input_tokens=10, output_tokens=5),
+        )
+
+
+def mocked_claude(reply="O gigante é o Adamastor (Canto V, estância 39).", stop_reason="end_turn"):
+    llm = claude_llm(CLAUDE_CONFIG)
+    messages = FakeMessages(reply, stop_reason)
+    llm._client = SimpleNamespace(messages=messages)
+    return llm, messages
+
+
+def test_claude_answer_names_the_configured_model():
+    llm, _ = mocked_claude()
+    conversation = Conversation(FakeRetriever([ADAMASTOR]), llm, "claude-sonnet-5-5", CLAUDE_CONFIG)
+
+    result = conversation.ask("Quem é o Adamastor?")
+
+    assert result.error is None
+    assert result.text == "O gigante é o Adamastor (Canto V, estância 39)."
+    assert result.model == "claude-sonnet-5-5"
+
+
+def test_claude_request_sets_max_tokens_and_no_sampling_or_thinking():
+    llm, messages = mocked_claude()
+
+    Conversation(FakeRetriever([ADAMASTOR]), llm, "claude-sonnet-5-5", CLAUDE_CONFIG).ask("?")
+
+    request = messages.requests[0]
+    assert request["model"] == "claude-sonnet-5-5"
+    assert request["max_tokens"] >= 1024
+    for forbidden in ("temperature", "top_p", "top_k", "thinking"):
+        assert forbidden not in request
+
+
+def test_claude_refusal_becomes_a_message():
+    llm, _ = mocked_claude(reply="", stop_reason="refusal")
+    conversation = Conversation(FakeRetriever([ADAMASTOR]), llm, "claude-sonnet-5-5", CLAUDE_CONFIG)
+
+    result = conversation.ask("Quem é o Adamastor?")
+
+    assert "recusou" in result.error
+    assert result.text == ""
+
+
+# --- Choosing who writes the answer ---
+
+
+def test_claude_without_key_says_how_to_set_it(tmp_path):
+    config = Config(chroma_dir=tmp_path)  # no key
+
+    result = answer("Quem é o Adamastor?", config, provider="claude")
+
+    assert "ANTHROPIC_API_KEY" in result.error
+    assert result.model == "claude-sonnet-5-5"
+
+
+def test_default_provider_comes_from_the_config(tmp_path):
+    claude = answer("?", Config(chroma_dir=tmp_path, llm_provider="claude"))
+    ollama = answer("?", Config(chroma_dir=tmp_path, llm_provider="ollama"))
+
+    assert claude.model == "claude-sonnet-5-5"
+    assert "ANTHROPIC_API_KEY" in claude.error
+    assert ollama.model == "qwen3:8b"
+    assert "ANTHROPIC_API_KEY" not in ollama.error
+
+
+def test_page_choice_overrides_the_config_default(tmp_path):
+    result = answer("?", Config(chroma_dir=tmp_path, llm_provider="claude"), provider="ollama")
+
+    assert result.model == "qwen3:8b"
+
+
+def test_answer_names_the_configured_claude_model(tmp_path):
+    config = Config(chroma_dir=tmp_path, claude_model="claude-opus-5-5")
+
+    assert answer("?", config, provider="claude").model == "claude-opus-5-5"
