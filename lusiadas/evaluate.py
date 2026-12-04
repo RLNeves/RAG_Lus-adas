@@ -1,7 +1,8 @@
 """Measure retrieval quality with the golden set (needs Ollama and the indexed poem):
 
     uv run python -m lusiadas.evaluate
-    uv run python -m lusiadas.evaluate --label "só vetores" --output docs/eval/<ficheiro>.md
+    uv run python -m lusiadas.evaluate --label "híbrida + vizinhas" --output docs/eval/<ficheiro>.md
+    uv run python -m lusiadas.evaluate --sem-vizinhas   # só as 5 encontradas, sem vizinhas
 
 For each question it runs the retrieval and checks which expected stanzas came back.
 Hit rate: share of answerable questions with at least one expected stanza retrieved.
@@ -132,12 +133,22 @@ def main() -> None:
     parser.add_argument(
         "--label", default="configuração atual", help='descrição da pesquisa, ex. "só vetores"'
     )
+    parser.add_argument(
+        "--sem-vizinhas",
+        action="store_true",
+        help="avalia só as 5 estâncias encontradas, sem a anterior e a seguinte de cada uma",
+    )
     args = parser.parse_args()
 
     config = load_config()
     golden = load_golden_set()
     try:
-        retriever = open_retriever(read_poem(), ollama_embedding(config), config.chroma_dir)
+        retriever = open_retriever(
+            read_poem(),
+            ollama_embedding(config),
+            config.chroma_dir,
+            neighbours=not args.sem_vizinhas,
+        )
         print(f"A avaliar {len(golden)} perguntas ...", file=sys.stderr)
         report = evaluate(golden, lambda text: [s.id for s in retriever.retrieve(text)])
     except Exception as error:
@@ -146,7 +157,8 @@ def main() -> None:
 
     header = (
         f"Data: {date.today().isoformat()} · pesquisa: {args.label} · "
-        f"top_k={TOP_K} · embeddings: {config.embedding_model} (Ollama)"
+        f"top_k={TOP_K}{'' if args.sem_vizinhas else ' + vizinhas'} · "
+        f"embeddings: {config.embedding_model} (Ollama)"
     )
     text = f"{header}\n\n{format_report(report)}\n"
     print(text)
