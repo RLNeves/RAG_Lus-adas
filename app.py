@@ -24,6 +24,15 @@ if st.sidebar.button("Nova conversa"):
     session.reset()
     st.rerun()
 
+# The API key is only read from the environment (.env); the page never asks for it.
+providers = list(chat.PROVIDER_LABELS)
+provider = st.sidebar.radio(
+    "Quem escreve as respostas",
+    providers,
+    index=providers.index(chat.default_provider()),
+    format_func=chat.PROVIDER_LABELS.get,
+)
+
 
 def show_answer(result: chat.Answer) -> None:
     if result.error:
@@ -51,5 +60,5 @@ if question := st.chat_input("Escreva a sua pergunta sobre o poema"):
         st.markdown(question)
     with st.chat_message("assistant"):
         with st.spinner("A procurar no poema e a escrever a resposta…"):
-            result = session.ask(question)
+            result = session.ask(question, provider=provider)
         show_answer(result)

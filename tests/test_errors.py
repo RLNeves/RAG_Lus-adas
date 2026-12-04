@@ -1,10 +1,16 @@
 """Failures reach the reader as clear Portuguese messages that say how to fix them."""
 
+import anthropic
 import httpx
 import ollama
 
 from lusiadas.config import Config
-from lusiadas.errors import IndexNotFoundError, user_message
+from lusiadas.errors import (
+    IndexNotFoundError,
+    MissingApiKeyError,
+    ModelRefusalError,
+    user_message,
+)
 
 CONFIG = Config()
 
@@ -50,3 +56,29 @@ def test_unexpected_error_still_gives_a_message():
 
     assert "erro inesperado" in message
     assert "boom" in message
+
+
+def test_missing_anthropic_key_says_how_to_set_it():
+    message = user_message(MissingApiKeyError(), CONFIG)
+
+    assert "ANTHROPIC_API_KEY" in message
+    assert ".env.example" in message
+    assert "Ollama" in message  # the alternative that needs no key
+
+
+def test_invalid_anthropic_key():
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    response = httpx.Response(401, request=request)
+    error = anthropic.AuthenticationError("invalid x-api-key", response=response, body=None)
+
+    message = user_message(error, CONFIG)
+
+    assert "chave da Anthropic" in message
+    assert "inválida" in message
+    assert "ANTHROPIC_API_KEY" in message
+
+
+def test_model_refusal():
+    message = user_message(ModelRefusalError(), CONFIG)
+
+    assert "recusou" in message
