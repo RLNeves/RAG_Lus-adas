@@ -25,12 +25,12 @@ if st.sidebar.button("Nova conversa"):
     st.rerun()
 
 # The API key is only read from the environment (.env); the page never asks for it.
-providers = list(chat.PROVIDER_LABELS)
+providers = list(chat.PROVIDERS)
 provider = st.sidebar.radio(
     "Quem escreve as respostas",
     providers,
     index=providers.index(chat.default_provider()),
-    format_func=chat.PROVIDER_LABELS.get,
+    format_func=lambda provider_id: chat.PROVIDERS[provider_id].label,
 )
 
 

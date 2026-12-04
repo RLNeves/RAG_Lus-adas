@@ -1,8 +1,8 @@
 """Measure retrieval quality with the golden set (needs Ollama and the indexed poem):
 
     uv run python -m lusiadas.evaluate
-    uv run python -m lusiadas.evaluate --label "híbrida + vizinhas" --output docs/eval/<ficheiro>.md
-    uv run python -m lusiadas.evaluate --sem-vizinhas   # só as 5 encontradas, sem vizinhas
+    uv run python -m lusiadas.evaluate --label "híbrida + vizinhas" --output docs/eval/<file>.md
+    uv run python -m lusiadas.evaluate --sem-vizinhas   # only the 5 hits, without neighbours
 
 For each question it runs the retrieval and checks which expected stanzas came back.
 Hit rate: share of answerable questions with at least one expected stanza retrieved.
@@ -18,11 +18,15 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from lusiadas.config import REPO_ROOT
+from lusiadas.cli import run_cli
+from lusiadas.config import REPO_ROOT, Config
+from lusiadas.retrieval import TOP_K, open_configured_retriever
 
 GOLDEN_SET_PATH = REPO_ROOT / "data" / "golden-set.json"
 
-CATEGORIES = ("episodio", "personagem_lugar", "sem_resposta")
+# Question categories, as written in the golden set (Portuguese data).
+EPISODE = "episodio"
+CHARACTER_OR_PLACE = "personagem_lugar"
 UNANSWERABLE = "sem_resposta"
 
 
@@ -73,11 +77,19 @@ class Report:
         return len(self._scored)
 
     @property
-    def hit_rate(self) -> float:
-        return sum(r.hit for r in self._scored) / self.answerable
+    def hits(self) -> int:
+        return sum(1 for r in self._scored if r.hit)
 
     @property
-    def mean_recall(self) -> float:
+    def hit_rate(self) -> float | None:
+        """None when there are no answerable questions."""
+        return self.hits / self.answerable if self.answerable else None
+
+    @property
+    def mean_recall(self) -> float | None:
+        """None when there are no answerable questions."""
+        if not self.answerable:
+            return None
         return sum(r.recall for r in self._scored) / self.answerable
 
 
@@ -96,16 +108,22 @@ def load_golden_set(path: Path = GOLDEN_SET_PATH) -> list[GoldenQuestion]:
 
 
 def evaluate(golden: list[GoldenQuestion], retrieve: Callable[[str], list[str]]) -> Report:
-    """Run retrieve (question text -> stanza ids, most relevant first) for every question."""
+    """Run retrieve (question text -> stanza ids, in the retriever's order) for every question."""
     return Report(tuple(QuestionResult(q, tuple(retrieve(q.question))) for q in golden))
 
 
 def format_report(report: Report) -> str:
     """Markdown: summary followed by one row per question."""
+    if report.answerable:
+        summary = [
+            f"- Taxa de acerto: **{report.hit_rate:.0%}** "
+            f"({report.hits}/{report.answerable} perguntas com resposta)",
+            f"- Recall médio: **{report.mean_recall:.0%}**",
+        ]
+    else:
+        summary = ["- Taxa de acerto e recall médio: — (sem perguntas com resposta)"]
     lines = [
-        f"- Taxa de acerto: **{report.hit_rate:.0%}** "
-        f"({sum(r.hit for r in report.results if r.hit)}/{report.answerable} perguntas com resposta)",
-        f"- Recall médio: **{report.mean_recall:.0%}**",
+        *summary,
         "",
         "| id | categoria | acerto | recall | esperadas | encontradas | pesquisadas (por ordem) |",
         "|---|---|---|---|---|---|---|",
@@ -121,13 +139,8 @@ def format_report(report: Report) -> str:
     return "\n".join(lines)
 
 
-def main() -> None:
-    from lusiadas.config import load_config
-    from lusiadas.errors import user_message
-    from lusiadas.index import ollama_embedding, read_poem
-    from lusiadas.retrieval import TOP_K, open_retriever
-
-    sys.stdout.reconfigure(encoding="utf-8")
+def _parse_args() -> argparse.Namespace:
+    # The flags and help are for the reader, so they are in Portuguese.
     parser = argparse.ArgumentParser(description="Avalia a pesquisa com o golden set.")
     parser.add_argument("--output", type=Path, help="guarda também o relatório neste ficheiro")
     parser.add_argument(
@@ -135,29 +148,22 @@ def main() -> None:
     )
     parser.add_argument(
         "--sem-vizinhas",
+        dest="no_neighbours",
         action="store_true",
         help="avalia só as 5 estâncias encontradas, sem a anterior e a seguinte de cada uma",
     )
-    args = parser.parse_args()
+    return parser.parse_args()
 
-    config = load_config()
+
+def _run(args: argparse.Namespace, config: Config) -> None:
     golden = load_golden_set()
-    try:
-        retriever = open_retriever(
-            read_poem(),
-            ollama_embedding(config),
-            config.chroma_dir,
-            neighbours=not args.sem_vizinhas,
-        )
-        print(f"A avaliar {len(golden)} perguntas ...", file=sys.stderr)
-        report = evaluate(golden, lambda text: [s.id for s in retriever.retrieve(text)])
-    except Exception as error:
-        print(f"Erro: {user_message(error, config)}", file=sys.stderr)
-        sys.exit(1)
+    retriever = open_configured_retriever(config, neighbours=not args.no_neighbours)
+    print(f"A avaliar {len(golden)} perguntas ...", file=sys.stderr)
+    report = evaluate(golden, lambda text: [s.id for s in retriever.retrieve(text)])
 
     header = (
         f"Data: {date.today().isoformat()} · pesquisa: {args.label} · "
-        f"top_k={TOP_K}{'' if args.sem_vizinhas else ' + vizinhas'} · "
+        f"top_k={TOP_K}{'' if args.no_neighbours else ' + vizinhas'} · "
         f"embeddings: {config.embedding_model} (Ollama)"
     )
     text = f"{header}\n\n{format_report(report)}\n"
@@ -166,6 +172,10 @@ def main() -> None:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(text, encoding="utf-8")
         print(f"Relatório guardado em {args.output}", file=sys.stderr)
+
+
+def main() -> None:
+    run_cli(lambda config: _run(_parse_args(), config))
 
 
 if __name__ == "__main__":

@@ -9,19 +9,16 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from lusiadas.providers import DEFAULT_PROVIDER, PROVIDERS
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 POEM_PATH = REPO_ROOT / "data" / "os-lusiadas.txt"
 CHROMA_DIR = REPO_ROOT / ".chroma"
 
-INDEX_COMMAND = "uv run python -m lusiadas.index"
-
-PROVIDERS = ("claude", "ollama")
-"""Who can write the answers: Claude (Anthropic API) or the local model (Ollama)."""
-
 
 @dataclass(frozen=True)
 class Config:
-    llm_provider: str = "claude"
+    llm_provider: str = DEFAULT_PROVIDER
     """Default provider for the answers; the page can change it per question."""
     claude_model: str = "claude-sonnet-5-5"
     anthropic_api_key: str | None = field(default=None, repr=False)

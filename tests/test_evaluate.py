@@ -2,10 +2,10 @@
 
 import pytest
 
-from lusiadas.evaluate import GoldenQuestion, evaluate
+from lusiadas.evaluate import EPISODE, UNANSWERABLE, GoldenQuestion, evaluate, format_report
 
 
-def question(qid: str, expected: tuple[str, ...], category: str = "episodio") -> GoldenQuestion:
+def question(qid: str, expected: tuple[str, ...], category: str = EPISODE) -> GoldenQuestion:
     return GoldenQuestion(id=qid, category=category, question=f"pergunta {qid}", expected=expected)
 
 
@@ -49,7 +49,7 @@ def test_unanswerable_questions_are_listed_but_left_out_of_the_metrics():
     golden = [
         question("q1", ("1-1",)),
         question("q2", ("2-1",)),
-        question("nada", (), category="sem_resposta"),
+        question("nada", (), category=UNANSWERABLE),
     ]
     answers = {"pergunta q1": ["1-1"], "pergunta q2": ["7-7"], "pergunta nada": ["1-1", "2-1"]}
 
@@ -62,6 +62,16 @@ def test_unanswerable_questions_are_listed_but_left_out_of_the_metrics():
     assert report.answerable == 2
     assert report.hit_rate == 0.5
     assert report.mean_recall == 0.5
+
+
+def test_without_answerable_questions_there_are_no_metrics():
+    golden = [question("nada", (), category=UNANSWERABLE)]
+
+    report = evaluate(golden, fake_retriever({"pergunta nada": ["1-1"]}))
+
+    assert report.hit_rate is None
+    assert report.mean_recall is None
+    assert "sem perguntas com resposta" in format_report(report)
 
 
 def test_results_keep_the_retrieved_stanzas_in_order():

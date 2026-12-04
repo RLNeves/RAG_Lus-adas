@@ -16,6 +16,9 @@ Thumbs.db
 # Secrets: copy .env.example to .env and put your own key there
 .env
 
+# Playwright MCP snapshots and screenshots (taken while preparing the README images)
+.playwright-mcp/
+
 # Generated vector store (rebuild it with the indexing command)
 .chroma/
 

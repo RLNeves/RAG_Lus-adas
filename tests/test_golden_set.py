@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 
-from lusiadas.evaluate import load_golden_set
+from lusiadas.evaluate import CHARACTER_OR_PLACE, EPISODE, UNANSWERABLE, load_golden_set
 from lusiadas.index import read_poem
 
 
@@ -16,9 +16,9 @@ def golden():
 def test_has_twenty_questions_split_ten_five_five(golden):
     assert len(golden) == 20
     assert Counter(q.category for q in golden) == {
-        "episodio": 10,
-        "personagem_lugar": 5,
-        "sem_resposta": 5,
+        EPISODE: 10,
+        CHARACTER_OR_PLACE: 5,
+        UNANSWERABLE: 5,
     }
 
 

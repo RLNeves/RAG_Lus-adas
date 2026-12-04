@@ -94,7 +94,7 @@ Sem chave da Anthropic, ponha `LLM_PROVIDER=ollama` para a página abrir já com
 uv run python -m lusiadas.index
 ```
 
-Gera os *embeddings* das 1102 estâncias e guarda-os na pasta `.chroma/` (fora do git). Demora alguns minutos num computador sem placa gráfica. Só é preciso correr uma vez; se o voltar a correr, a base é construída de raiz. Se a aplicação estiver aberta, reinicie-a depois de indexar.
+Gera os *embeddings* das 1102 estâncias e guarda-os na pasta `.chroma/` (fora do git). Demora alguns minutos num computador sem placa gráfica. Só é preciso correr uma vez; se o voltar a correr, a base é construída de raiz. Volte a corrê-lo depois de atualizar o projeto se a página disser que o poema ainda não foi indexado (um índice de uma versão anterior não é reaproveitado). Se a aplicação estiver aberta, reinicie-a depois de indexar.
 
 **5. Abrir a aplicação**
 
@@ -152,7 +152,7 @@ O que estes números mostram:
   - O Canto III imprime o número "22" duas vezes; a primeira é a estância 21. Por isso as estâncias são numeradas pela posição dentro do canto, não pelo número impresso.
   - Há três títulos do editor colados aos versos ("Informações. A Ilha de Moçambique.", "Morte de Inês de Castro" e "Fala do Samorim ao Gama"). São separados dos versos e guardados como título das estâncias I.54, III.130 e VIII.61.
   - A estância 15 do Canto VII tem só 7 versos nesta edição (falta "Onde vem semear de Cristo a lei,"). Fica como está impressa.
-- **Windows e pastas com acentos.** No Windows, o ChromaDB não consegue guardar os vetores numa pasta cujo caminho tenha caracteres fora do ASCII (por exemplo `RAG_Lusíadas`), e falha sem avisar. O código contorna isto usando o nome curto 8.3 da pasta (por exemplo `RAG_LU~1`). Se os nomes curtos estiverem desativados no seu disco, clone o projeto para uma pasta com um caminho só com caracteres ASCII.
+- **Windows e pastas com acentos.** No Windows, o ChromaDB não consegue guardar os vetores numa pasta cujo caminho tenha caracteres fora do ASCII (por exemplo `RAG_Lusíadas`), e falha sem avisar. O código contorna isto usando o nome curto 8.3 da pasta (por exemplo `RAG_LU~1`). Se os nomes curtos estiverem desativados no seu disco, a indexação e a página param com uma mensagem a explicar o problema; nesse caso, mova o projeto para uma pasta com um caminho só com caracteres ASCII (ou mude o nome da pasta).
 - A pesquisa não tem *reranking*, e só a pesquisa é avaliada automaticamente; a qualidade das respostas e a recusa verificam-se à mão.
 
 ## Créditos e licença

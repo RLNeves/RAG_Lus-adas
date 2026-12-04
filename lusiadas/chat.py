@@ -15,21 +15,20 @@ chosen per question; the default comes from the configuration.
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Any, Protocol
+from typing import Protocol
 
 from llama_index.core.chat_engine import CondensePlusContextChatEngine
 from llama_index.core.llms import LLM, ChatMessage, MessageRole
 from llama_index.core.memory import ChatMemoryBuffer
 from llama_index.core.retrievers import BaseRetriever
 from llama_index.core.schema import NodeWithScore, QueryBundle
-from llama_index.llms.anthropic import Anthropic
-from llama_index.llms.ollama import Ollama
 
-from lusiadas.config import PROVIDERS, Config, load_config
+from lusiadas.config import Config, load_config
 from lusiadas.corpus import Stanza
-from lusiadas.errors import MissingApiKeyError, ModelRefusalError, user_message
-from lusiadas.index import ollama_embedding, read_poem, stanza_to_node
-from lusiadas.retrieval import open_retriever
+from lusiadas.errors import UnknownProviderError, user_message
+from lusiadas.index import stanza_to_node
+from lusiadas.providers import PROVIDERS, get_provider  # PROVIDERS: for the page's selector
+from lusiadas.retrieval import open_configured_retriever
 
 NOT_FOUND_ANSWER = "Não encontro a resposta a essa pergunta em Os Lusíadas."
 
@@ -68,7 +67,7 @@ class Retriever(Protocol):
 class Answer:
     text: str
     stanzas: tuple[Stanza, ...]
-    """Stanzas given to the model, most relevant first."""
+    """Stanzas given to the model (the hits and their neighbours), in poem order (canto, number)."""
     model: str
     """Name of the model that wrote the answer."""
     error: str | None = None
@@ -134,75 +133,15 @@ class Conversation:
         return Answer((response.response or "").strip(), tuple(retriever.stanzas), self._model_name)
 
 
-def ollama_llm(config: Config) -> Ollama:
-    return Ollama(
-        model=config.ollama_model,
-        base_url=config.ollama_base_url,
-        request_timeout=300.0,  # CPU-only machines need minutes, not the 30 s default
-        context_window=8192,  # avoids an extra request and a huge KV cache
-        thinking=False,  # qwen3's reasoning makes answers take minutes
-    )
-
-
-CLAUDE_MAX_TOKENS = 2048  # the integration's default (512) cuts answers with quotes short
-
-
-class ClaudeLLM(Anthropic):
-    """Anthropic LLM that never sends sampling parameters and raises on refusals.
-
-    Recent Claude models reject non-default temperature/top_p/top_k, and a refusal
-    comes back as an empty answer with stop_reason "refusal".
-    """
-
-    @property
-    def _model_kwargs(self) -> dict[str, Any]:
-        kwargs = super()._model_kwargs
-        for name in ("temperature", "top_p", "top_k"):
-            kwargs.pop(name, None)
-        return kwargs
-
-    def chat(self, messages, **kwargs):
-        response = super().chat(messages, **kwargs)
-        if (response.raw or {}).get("stop_reason") == "refusal":
-            raise ModelRefusalError()
-        return response
-
-
-def claude_llm(config: Config) -> ClaudeLLM:
-    """Raises MissingApiKeyError if ANTHROPIC_API_KEY is not set."""
-    # Checked here because the SDK would only fail at request time, with an obscure TypeError.
-    if not config.anthropic_api_key:
-        raise MissingApiKeyError()
-    return ClaudeLLM(
-        model=config.claude_model,
-        api_key=config.anthropic_api_key,
-        max_tokens=CLAUDE_MAX_TOKENS,
-        max_retries=2,  # the default (10) can leave the page waiting for minutes
-        timeout=120.0,
-    )
-
-
-PROVIDER_LABELS = {"claude": "Claude (API da Anthropic)", "ollama": "Ollama (modelo local)"}
-"""Selector options for the page, in display order."""
-
-
 def default_provider() -> str:
     """The provider set in the configuration (LLM_PROVIDER)."""
     return load_config().llm_provider
 
 
-def model_name(provider: str, config: Config) -> str:
-    return config.claude_model if provider == "claude" else config.ollama_model
-
-
-def _llm(provider: str, config: Config) -> LLM:
-    return claude_llm(config) if provider == "claude" else ollama_llm(config)
-
-
 @lru_cache(maxsize=2)
 def _retriever(config: Config) -> Retriever:
     # Not cached when it raises, so indexing and then retrying works without a restart.
-    return open_retriever(read_poem(), ollama_embedding(config), config.chroma_dir)
+    return open_configured_retriever(config)
 
 
 def answer(
@@ -213,17 +152,19 @@ def answer(
 ) -> Answer:
     """Answer a question, understanding it in the light of the conversation so far.
 
-    The answer is written by provider "claude" or "ollama" (default: config.llm_provider).
+    The answer is written by one of PROVIDERS, by id (default: config.llm_provider).
 
-    Never raises: failures come back in Answer.error.
+    Never raises: failures, an unknown provider included, come back in Answer.error.
     """
     config = config or load_config()
-    provider = provider or config.llm_provider
-    if provider not in PROVIDERS:
-        raise ValueError(f"Unknown provider: {provider!r}")
-    name = model_name(provider, config)
+    provider_id = provider or config.llm_provider
     try:
-        llm = _llm(provider, config)  # first, so a missing key is reported without the index
+        chosen = get_provider(provider_id)
+    except UnknownProviderError as error:
+        return Answer("", (), provider_id, user_message(error, config))
+    name = chosen.model_name(config)
+    try:
+        llm = chosen.make_llm(config)  # first, so a missing key is reported without the index
         conversation = Conversation(_retriever(config), llm, name, config)
     except Exception as error:
         return Answer("", (), name, user_message(error, config))
