@@ -8,6 +8,10 @@ Quem escreve as respostas é escolhido na página: o Claude (pela API da Anthrop
 
 *A pergunta "Quem é o Adamastor?" respondida pelo modelo local (`qwen3:8b`), com as estâncias usadas abertas por baixo. Esta resposta real mostra também as limitações do modelo local descritas mais abaixo: formas do português do Brasil ("em uma", "sua história") e pormenores que não estão nos versos.*
 
+![Uma pergunta de seguimento na mesma conversa: "Quem é Inês de Castro?" e depois "E porque é que a mataram?"](docs/img/ines-seguimento-ollama.png)
+
+*Uma pergunta de seguimento, também com o modelo local. "E porque é que a mataram?" não diz de quem se fala; a pergunta é reescrita a partir da conversa antes de pesquisar, e a resposta cita a estância certa (Canto III, estância 123: "Tirar Inês ao mundo determina"). As limitações do modelo local voltam a aparecer: formas do Brasil ("seu filho", "em um caso") e pormenores inventados, como a "descoberta do Brasil" na primeira resposta.*
+
 ## Como funciona
 
 É um sistema RAG (*Retrieval-Augmented Generation*): primeiro procura no poema as estâncias que interessam à pergunta, depois entrega-as a um modelo de linguagem, que escreve a resposta só com base nelas.
