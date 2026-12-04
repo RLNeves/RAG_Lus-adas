@@ -3,12 +3,25 @@ __pycache__/
 *.py[cod]
 .venv/
 .pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
 
 # Secrets: copy .env.example to .env and put your own key there
 .env
+
+# Playwright MCP snapshots and screenshots (taken while preparing the README images)
+.playwright-mcp/
 
 # Generated vector store (rebuild it with the indexing command)
 .chroma/
 
 # Claude Code skills used only locally while developing
 .claude/skills/
+.claude/worktrees/

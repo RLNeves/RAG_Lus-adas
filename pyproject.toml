@@ -24,3 +24,9 @@ dev = [
 # pystemmer 3.x keeps the same Stemmer API and ships cp314 wheels.
 override-dependencies = ["pystemmer>=3.1"]
 
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+# pytest-asyncio comes in through the dependencies; setting this silences its deprecation warning.
+asyncio_default_fixture_loop_scope = "function"
