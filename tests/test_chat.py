@@ -6,9 +6,10 @@ from typing import Any
 from anthropic.types import Message, TextBlock, Usage
 from llama_index.core.llms import CompletionResponse, CustomLLM, LLMMetadata
 
-from lusiadas.chat import NOT_FOUND_ANSWER, Answer, ChatSession, Conversation, Turn, answer, claude_llm
+from lusiadas.chat import NOT_FOUND_ANSWER, Answer, ChatSession, Conversation, Turn, answer
 from lusiadas.config import Config
 from lusiadas.corpus import Stanza
+from lusiadas.providers import claude_llm
 
 ADAMASTOR = Stanza(5, 39, tuple(f"verso {i} do gigante" for i in range(1, 9)))
 INES = Stanza(3, 130, tuple(f"verso {i} de Inês" for i in range(1, 9)), "Morte de Inês de Castro")
@@ -327,6 +328,14 @@ def test_page_choice_overrides_the_config_default(tmp_path):
     result = answer("?", config=config, provider="ollama")
 
     assert result.model == "qwen3:8b"
+
+
+def test_unknown_provider_becomes_a_message(tmp_path):
+    result = answer("?", config=Config(chroma_dir=tmp_path), provider="gpt")
+
+    assert "gpt" in result.error
+    assert "claude" in result.error and "ollama" in result.error
+    assert result.text == ""
 
 
 def test_answer_names_the_configured_claude_model(tmp_path):

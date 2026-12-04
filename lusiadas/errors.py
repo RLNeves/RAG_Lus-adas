@@ -1,16 +1,30 @@
 """Turn known failures into messages for the reader, in Portuguese, with the fix."""
 
 import re
+from typing import TYPE_CHECKING
 
 import anthropic
 import httpx
 import ollama
 
-from lusiadas.config import INDEX_COMMAND, Config
+if TYPE_CHECKING:  # type hints only: lusiadas.config imports this module (via lusiadas.providers)
+    from lusiadas.config import Config
+
+INDEX_COMMAND = "uv run python -m lusiadas.index"
 
 
 class IndexNotFoundError(Exception):
     """The poem has not been indexed yet (or the index is incomplete)."""
+
+
+class NonAsciiPathError(Exception):
+    """On Windows, Chroma cannot store the index under this path (it has accents) and the
+    disk gives no plain-ASCII short name for it. The argument is the folder."""
+
+
+class UnknownProviderError(Exception):
+    """The answers were asked of a provider that does not exist.
+    Arguments: the id asked for and the known ids."""
 
 
 class MissingApiKeyError(Exception):
@@ -24,12 +38,25 @@ class ModelRefusalError(Exception):
 _MODEL_NAME = re.compile(r"model ['\"]([^'\"]+)['\"]")
 
 
-def user_message(error: Exception, config: Config) -> str:
+def user_message(error: Exception, config: "Config") -> str:
     if isinstance(error, IndexNotFoundError):
         return (
             "O poema ainda não foi indexado (ou a indexação ficou incompleta). "
             f"Corra no terminal, na pasta do projeto: `{INDEX_COMMAND}` "
             "e depois volte a abrir a aplicação."
+        )
+    if isinstance(error, NonAsciiPathError):
+        return (
+            "No Windows, a base de dados (Chroma) não consegue guardar o índice numa pasta "
+            f"cujo caminho tem acentos ou outros caracteres especiais: `{error.args[0]}`. "
+            "Mova o projeto para uma pasta sem acentos (ou mude o nome da pasta) "
+            f"e volte a correr `{INDEX_COMMAND}`."
+        )
+    if isinstance(error, UnknownProviderError):
+        provider, known = error.args
+        return (
+            f"Não conheço o fornecedor de respostas «{provider}». "
+            f"Escolha um destes: {', '.join(known)}."
         )
     if isinstance(error, MissingApiKeyError):
         return (

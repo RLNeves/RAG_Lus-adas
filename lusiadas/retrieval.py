@@ -15,8 +15,9 @@ from llama_index.core.retrievers import BaseRetriever, QueryFusionRetriever
 from llama_index.core.schema import NodeWithScore, QueryBundle
 from llama_index.retrievers.bm25 import BM25Retriever
 
+from lusiadas.config import Config
 from lusiadas.corpus import Stanza
-from lusiadas.index import load_index, stanza_to_node
+from lusiadas.index import load_index, ollama_embedding, read_poem, stanza_to_node
 
 TOP_K = 5
 CANDIDATES_PER_SEARCH = 10
@@ -94,3 +95,10 @@ def open_retriever(
         use_async=False,  # no nested event loop inside Streamlit
     )
     return StanzaRetriever(fusion, stanzas, neighbours=neighbours)
+
+
+def open_configured_retriever(config: Config, neighbours: bool = True) -> StanzaRetriever:
+    """open_retriever for the whole poem, with the configured embeddings and index folder."""
+    return open_retriever(
+        read_poem(), ollama_embedding(config), config.chroma_dir, neighbours=neighbours
+    )
