@@ -21,3 +21,4 @@ Thumbs.db
 
 # Claude Code skills used only locally while developing
 .claude/skills/
+.claude/worktrees/
