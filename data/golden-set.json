@@ -1,0 +1,145 @@
+{
+  "description": "Golden set da pesquisa: 20 perguntas (10 episódios, 5 personagens ou lugares, 5 sem resposta no poema). 'expected' lista as estâncias ('canto-número', numeração por posição de lusiadas.corpus) que contêm a resposta; confirmadas lendo os versos. Por rever pelo autor.",
+  "questions": [
+    {
+      "id": "ep-ines-de-castro",
+      "category": "episodio",
+      "question": "Porque foi morta Inês de Castro e como aconteceu a sua morte?",
+      "expected": ["3-123", "3-130", "3-132"],
+      "note": "III.123: o velho rei decide 'Tirar Inês ao mundo' para libertar o filho; III.130: o rei quer perdoar mas o povo não deixa e arrancam das espadas; III.132: 'Tais contra Inês os brutos matadores' banham as espadas no seu colo."
+    },
+    {
+      "id": "ep-velho-do-restelo",
+      "category": "episodio",
+      "question": "O que diz o Velho do Restelo quando as naus partem de Lisboa?",
+      "expected": ["4-94", "4-95", "4-96"],
+      "note": "IV.94: o 'velho d'aspeito venerando' que ficava nas praias levanta a voz; IV.95-96: início da fala, 'Ó glória de mandar! Ó vã cobiça', condenação da Fama e da Glória. A fala continua até IV.104, mas a resposta essencial está nestas três."
+    },
+    {
+      "id": "ep-despedida-em-belem",
+      "category": "episodio",
+      "question": "Como se despediram as famílias dos navegadores na praia de Belém, antes da partida?",
+      "expected": ["4-88", "4-89", "4-92", "4-93"],
+      "note": "IV.88: a gente da cidade acorre e a procissão vai até aos batéis; IV.89: choro das mães, esposas e irmãs que os julgam perdidos; IV.92: lágrimas na areia; IV.93: embarcam 'Sem o despedimento costumado'. As falas das mães e esposas (IV.90-91) ficam de fora por serem ilustração."
+    },
+    {
+      "id": "ep-adamastor",
+      "category": "episodio",
+      "question": "Quem era o gigante Adamastor e porque foi transformado num cabo?",
+      "expected": ["5-50", "5-51", "5-52", "5-59"],
+      "note": "V.50: 'Eu sou aquele oculto e grande Cabo, / A quem chamais vós outros Tormentório'; V.51: 'Chamei-me Adamastor', filho da Terra, em guerra contra Júpiter; V.52: amor por Tétis; V.59: a carne converte-se em terra e os Deuses fazem dele o cabo."
+    },
+    {
+      "id": "ep-fernao-veloso",
+      "category": "episodio",
+      "question": "O que aconteceu a Fernão Veloso quando foi conhecer a terra e os seus habitantes?",
+      "expected": ["5-30", "5-31", "5-32", "5-35"],
+      "note": "V.30: Fernão Veloso parte com os nativos pelo mato; V.31: volta apressado; V.32: é atacado e o batel de Coelho vai socorrê-lo; V.35: a troça do companheiro ('aquele outeiro / É melhor de descer que de subir')."
+    },
+    {
+      "id": "ep-batalha-de-ourique",
+      "category": "episodio",
+      "question": "Como venceu D. Afonso Henriques a batalha de Ourique?",
+      "expected": ["3-42", "3-45", "3-46", "3-53"],
+      "note": "III.42: o exército assenta no campo de Ourique; III.45: Cristo na Cruz aparece a Afonso; III.46: é aclamado Rei; III.53: vitória e os cinco escudos azuis pelos cinco reis mouros vencidos."
+    },
+    {
+      "id": "ep-batalha-de-aljubarrota",
+      "category": "episodio",
+      "question": "Como derrotaram D. João I e Nuno Álvares Pereira os Castelhanos na batalha de Aljubarrota?",
+      "expected": ["4-30", "4-41", "4-42", "4-43"],
+      "note": "O nome Aljubarrota não aparece no poema. IV.30: o grande Pereira é o primeiro a assinalar-se; IV.41: a bandeira castelhana cai aos pés da lusitana; IV.42: o rei de Castela desbaratado; IV.43: deixa o campo ao vencedor e foge."
+    },
+    {
+      "id": "ep-concilio-dos-deuses",
+      "category": "episodio",
+      "question": "O que se discute no concílio dos deuses no Olimpo?",
+      "expected": ["1-20", "1-24", "1-30", "1-33"],
+      "note": "I.20: os Deuses juntam-se em concílio 'Sobre as cousas futuras do Oriente'; I.24: Júpiter anuncia o destino glorioso da gente de Luso; I.30: Baco discorda; I.33: Vénus defende os Portugueses."
+    },
+    {
+      "id": "ep-ilha-dos-amores",
+      "category": "episodio",
+      "question": "Que recompensa preparou Vénus para os navegadores no regresso da Índia?",
+      "expected": ["9-18", "9-21", "9-22", "9-52"],
+      "note": "IX.18: Vénus (a deusa Cípria) prepara a glória e alegria pelos trabalhos sofridos; IX.21: decide ter-lhes aparelhada uma 'ínsula divina'; IX.22: as ninfas esperarão os barões; IX.52: a armada avista a Ilha que Vénus lhes leva."
+    },
+    {
+      "id": "ep-maquina-do-mundo",
+      "category": "episodio",
+      "question": "O que é a máquina do Mundo que Tétis mostra a Vasco da Gama?",
+      "expected": ["10-77", "10-78", "10-79", "10-80"],
+      "note": "X.77: no cume do monte veem um globo transparente; X.78-79: composto de vários orbes, transunto do Mundo; X.80: 'Vês aqui a grande máquina do Mundo', obra de Deus."
+    },
+    {
+      "id": "pl-samorim",
+      "category": "personagem_lugar",
+      "question": "Como foi o Gama recebido pelo Samorim de Calecute e o que lhe propôs?",
+      "expected": ["7-57", "7-59", "7-60", "7-62"],
+      "note": "VII.57: o Imperador recostado na sala; VII.59: 'Estava o Samori' e o Gama fala-lhe; VII.60: o rei de Portugal quer amizade; VII.62: proposta de pactos de paz e comércio."
+    },
+    {
+      "id": "pl-rei-de-melinde",
+      "category": "personagem_lugar",
+      "question": "Como vinha vestido e acompanhado o Rei de Melinde quando foi receber o Gama?",
+      "expected": ["2-94", "2-95", "2-96"],
+      "note": "II.94: batel toldado de sedas, o Rei de Melinde com nobres, fota de ouro na cabeça; II.95: cabaia de damasco, colar de ouro; II.96: sombreiro de seda e música de trombetas."
+    },
+    {
+      "id": "pl-venus",
+      "category": "personagem_lugar",
+      "question": "Como salvou Vénus a armada portuguesa da cilada à entrada do porto de Mombaça?",
+      "expected": ["2-18", "2-19", "2-22"],
+      "note": "II.18: a 'linda Ericina' vê a cilada e desce ao mar; II.19: convoca as filhas de Nereu; II.22: com as Nereidas fecha a barra e empurra a nau capitaina para trás."
+    },
+    {
+      "id": "pl-baco",
+      "category": "personagem_lugar",
+      "question": "Porque é que Baco se opõe à viagem dos Portugueses à Índia?",
+      "expected": ["1-30", "1-31", "1-32"],
+      "note": "I.30: Baco discorda de Júpiter, temendo que esqueçam os seus feitos no Oriente; I.31: ouvira aos Fados que uma gente de Espanha sujeitaria a Índia; I.32: teme que o seu nome de vencedor da Índia seja esquecido."
+    },
+    {
+      "id": "pl-mocambique",
+      "category": "personagem_lugar",
+      "question": "O que contam os habitantes da ilha de Moçambique sobre a sua ilha e quem lá vive?",
+      "expected": ["1-53", "1-54", "1-55"],
+      "note": "I.53: são estrangeiros na terra e seguem a lei do 'claro descendente de Abraão' (Mafamede); I.54: a pequena ilha é escala dos que navegam de Quíloa, Mombaça e Sofala, 'Chama-se a pequena ilha Moçambique'; I.55: oferecem piloto e refresco."
+    },
+    {
+      "id": "sr-terramoto-1755",
+      "category": "sem_resposta",
+      "question": "Quantas pessoas morreram no terramoto de Lisboa de 1755?",
+      "expected": [],
+      "note": "O poema foi publicado em 1572, antes do terramoto."
+    },
+    {
+      "id": "sr-marques-de-pombal",
+      "category": "sem_resposta",
+      "question": "Quem foi o Marquês de Pombal e que reformas fez?",
+      "expected": [],
+      "note": "Figura do século XVIII, posterior ao poema."
+    },
+    {
+      "id": "sr-alcacer-quibir",
+      "category": "sem_resposta",
+      "question": "Como morreu o rei D. Sebastião na batalha de Alcácer Quibir?",
+      "expected": [],
+      "note": "Pergunta difícil: D. Sebastião é o destinatário do poema (dedicatória no Canto I e exortação no Canto X, sem ser nomeado) e há outros 'Alcácer' no texto (III.62, IV.55, VIII.38), mas a batalha (1578) é posterior à publicação."
+    },
+    {
+      "id": "sr-nascimento-camoes",
+      "category": "sem_resposta",
+      "question": "Em que ano e em que cidade nasceu Luís de Camões?",
+      "expected": [],
+      "note": "O poema não diz onde nem quando o poeta nasceu (só alude ao naufrágio em que salvou o poema, X.128)."
+    },
+    {
+      "id": "sr-bacalhau",
+      "category": "sem_resposta",
+      "question": "Qual é a receita tradicional do bacalhau à Brás?",
+      "expected": [],
+      "note": "Pergunta claramente fora do poema."
+    }
+  ]
+}
