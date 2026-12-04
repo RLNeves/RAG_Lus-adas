@@ -1,0 +1,26 @@
+[project]
+name = "rag-lusiadas"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "chromadb>=1.5.9",
+    "llama-index-core>=0.14.26",
+    "llama-index-embeddings-ollama>=0.11.0",
+    "llama-index-llms-anthropic>=0.13.1",
+    "llama-index-llms-ollama>=0.12.0",
+    "llama-index-retrievers-bm25>=0.9.0",
+    "llama-index-vector-stores-chroma>=0.7.0",
+    "python-dotenv>=1.2.4",
+    "streamlit>=1.68.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.uv]
+# llama-index-retrievers-bm25 pins pystemmer<3, which has no Windows wheel for Python 3.14.
+# pystemmer 3.x keeps the same Stemmer API and ships cp314 wheels.
+override-dependencies = ["pystemmer>=3.1"]
+

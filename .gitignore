@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Secrets: copy .env.example to .env and put your own key there
+.env
+
+# Generated vector store (rebuild it with the indexing command)
+.chroma/
+
+# Claude Code skills used only locally while developing
+.claude/skills/
